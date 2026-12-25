@@ -133,22 +133,37 @@
         .bt-total { font-size: 14px; color: #666; margin: 0 0 12px 0; }
         .bt-count { max-width: 440px; margin: 0 auto 8px auto; font-size: 14px; color: #333; text-align: center; }
         .bt-done { font-size: 16px; color: #000; line-height: 1.7; margin: 8px 0 16px 0; white-space: pre-line; }
-        .bt-person { border: 1px solid #e5e5ea; border-radius: 14px; padding: 12px; margin: 0 0 14px 0; }
+        .bt-person { background: #ffecd9; border: 1px solid #f3c594; border-radius: 14px; padding: 12px; margin: 0 0 14px 0; }
         .bt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .bt-name { font-size: 16px; font-weight: 700; color: #000; }
-        button.bt-all { flex: none; padding: 8px 12px; font-size: 14px; }
-        .bt-item { border-top: 1px solid #eee; padding: 10px 0; }
+        button.bt-all { flex: none; padding: 8px 12px; font-size: 14px; background: #dbeafe; color: #1e40af; border: 1.5px solid #93c5fd; box-shadow: none; }
+        .bt-item { border-top: 1px solid #f3cfa6; padding: 10px 0; }
+        /* 日期到原因那一塊可以點，跳出補卡卡片（建全 TG1953）*/
+        .bt-open { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 8px; }
+        .bt-open > div { flex: 1; min-width: 0; }
+        .bt-open::after { content: '›'; flex: none; font-size: 26px; line-height: 1; color: #8a4b00; }
+        .bt-open:active { opacity: .6; }
         .bt-when { font-size: 15px; font-weight: 600; color: #000; }
-        .bt-why { font-size: 14px; color: #555; margin: 2px 0 8px 0; word-break: break-all; }
-        .bt-item .btn-row button { padding: 9px; font-size: 15px; background: #f2f2f7; color: #333; box-shadow: none; border: 1.5px solid #ddd; }
-        .bt-item .btn-row button.on-ok { background: #06C755; border-color: #06C755; color: #fff; }
-        .bt-item .btn-row button.on-no { background: #d62828; border-color: #d62828; color: #fff; }
+        .bt-why { font-size: 14px; color: #555; margin: 2px 0 0 0; word-break: break-all; }
+        .bt-item .btn-row button { padding: 9px; font-size: 15px; box-shadow: none; border: 1.5px solid; }
+        .bt-item .btn-row .bt-ok { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+        .bt-item .btn-row .bt-no { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+        .bt-item .btn-row .on-ok { border-color: #1d4ed8; color: #172554; box-shadow: 0 0 0 1.5px #1d4ed8; }
+        .bt-item .btn-row .on-no { border-color: #b91c1c; color: #5f1010; box-shadow: 0 0 0 1.5px #b91c1c; }
         .bt-item textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; font-family: inherit; }
         .bt-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 12px 16px; }
         .bt-bar button { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
         button:disabled { opacity: .45; cursor: default; }
         .bt-note { background: #fff4e5; color: #8a4b00; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
         .bt-sub { font-size: 14px; color: #666; margin: 18px 0 6px 0; font-weight: 600; }
+        /* 補卡卡片視窗：內容由 buildMakeupFlexBubble 產生，字級與間距照 LINE Flex */
+        .fx-wrap { position: relative; width: 100%; max-width: 300px; }
+        .fx-card { background: #fff; border-radius: 14px; overflow-y: auto; max-height: 80vh; text-align: left; color: #111; box-shadow: 0 12px 48px rgba(0,0,0,.3); }
+        .fx-header { padding: 8px 44px; }
+        .fx-body { padding: 13px; }
+        .fx-box { display: flex; flex-direction: column; }
+        .fx-text { line-height: 1.4; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+        button.fx-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; padding: 0; background: transparent; color: #fff; font-size: 22px; line-height: 44px; box-shadow: none; }
     </style>
 </head>
 <body>
@@ -1400,7 +1415,7 @@
         });
         body.appendChild(batchEl('div', 'bt-total', groups.length + ' 位同仁，共 ' + j.pending.length + ' 筆'));
         groups.forEach(function(g) {
-            var card = batchEl('div', 'bt-person'), head = batchEl('div', 'bt-head'), all = batchEl('button', 'green-btn bt-all', '全部通過');
+            var card = batchEl('div', 'bt-person'), head = batchEl('div', 'bt-head'), all = batchEl('button', 'bt-all', '全部通過');
             all.type = 'button'; all.disabled = BATCH.view;
             head.appendChild(batchEl('div', 'bt-name', g.name + '（' + g.items.length + ' 筆）')); head.appendChild(all); card.appendChild(head);
             var setters = g.items.map(function(it) { return renderBatchItem(card, it); });
@@ -1410,17 +1425,56 @@
         document.getElementById('batch-bar').classList.remove('hidden');
         updateBatchBar();
     }
+    // 把 Flex bubble 的 box／text 畫成 HTML。只處理補卡卡片用到的屬性
+    function flexToHtml(node) {
+        var size = { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19 }, gap = { xs: 2, sm: 4, md: 8 };
+        var e = batchEl('div', 'fx-' + node.type, node.type === 'text' ? node.text : undefined);
+        if (node.type === 'text') {
+            e.style.fontSize = size[node.size || 'md'] + 'px';
+            if (node.color) e.style.color = node.color;
+            if (node.weight) e.style.fontWeight = node.weight;
+            if (node.align) e.style.textAlign = node.align;
+        } else {
+            if (node.backgroundColor) e.style.backgroundColor = node.backgroundColor;
+            if (node.spacing) e.style.gap = gap[node.spacing] + 'px';
+            node.contents.forEach(function(c) { e.appendChild(flexToHtml(c)); });
+        }
+        if (node.margin) e.style.marginTop = gap[node.margin] + 'px';
+        return e;
+    }
+    function batchReason(it) { return it.reason || '原因沒有存到（舊申請）'; }
+    // 跟群組卡片同一支產生器；不帶審核網址，所以沒有「主管審核」按鈕（視窗裡只看不審）
+    function showBatchCard(it) {
+        if (document.querySelector('.fx-wrap')) return;
+        var d = String(it.day).match(/^(\d+)\.(\d+)\.(\d+)/);
+        var when = (d ? (Number(d[1]) + 1911) + '/' + Number(d[2]) + '/' + Number(d[3]) : it.day) + ' ' + it.time + (/^\d+:\d+$/.test(it.time) ? ':00' : '');
+        var bubble = buildMakeupFlexBubble({ displayName: it.name }, it.kind, when, batchReason(it), '');
+        var mask = batchEl('div', 'modal-mask'), wrap = batchEl('div', 'fx-wrap'), card = batchEl('div', 'fx-card'), x = batchEl('button', 'fx-x', '✕');
+        var head = flexToHtml(bubble.header), main = flexToHtml(bubble.body), closing = false;
+        head.classList.add('fx-header'); main.classList.add('fx-body');
+        x.type = 'button'; x.setAttribute('aria-label', '關閉');
+        card.appendChild(head); card.appendChild(main); wrap.appendChild(card); wrap.appendChild(x); mask.appendChild(wrap);
+        document.body.appendChild(mask);
+        pushLayer(function() { mask.remove(); });
+        function close() { if (closing) return; closing = true; popLayer(); }   // 連點只退一層，不會把整頁關掉
+        x.addEventListener('click', close);
+        mask.addEventListener('click', function(e) { if (e.target === mask) close(); });
+    }
     function renderBatchItem(card, it) {
         var row = batchEl('div', 'bt-item'), btns = batchEl('div', 'btn-row');
-        var ok = batchEl('button', '', '通過'), no = batchEl('button', '', '退回'), why = batchEl('textarea', 'hidden');
-        row.appendChild(batchEl('div', 'bt-when', batchWhen(it)));
-        row.appendChild(batchEl('div', 'bt-why', (it.reason ? '原因：' + it.reason : '原因見群組卡片')));
+        var ok = batchEl('button', 'bt-ok', '通過'), no = batchEl('button', 'bt-no', '退回'), why = batchEl('textarea', 'hidden');
+        var open = batchEl('div', 'bt-open'), text = batchEl('div');
+        text.appendChild(batchEl('div', 'bt-when', batchWhen(it)));
+        text.appendChild(batchEl('div', 'bt-why', (it.reason ? '原因：' : '') + batchReason(it)));
+        open.setAttribute('role', 'button'); open.appendChild(text); row.appendChild(open);
+        open.addEventListener('click', function() { showBatchCard(it); });
         ok.type = no.type = 'button'; ok.disabled = no.disabled = BATCH.view; why.placeholder = '退回原因（必填）';
         btns.appendChild(ok); btns.appendChild(no); row.appendChild(btns); row.appendChild(why); card.appendChild(row);
         function set(result) {
             if (result) BATCH.picks[batchKey(it)] = { ym: it.ym, id: it.id, result: result, reason: result === '退回' ? why.value.trim() : '', box: why };
             else delete BATCH.picks[batchKey(it)];
-            ok.className = result === '通過' ? 'on-ok' : ''; no.className = result === '退回' ? 'on-no' : '';
+            ok.className = result === '通過' ? 'bt-ok on-ok' : 'bt-ok'; no.className = result === '退回' ? 'bt-no on-no' : 'bt-no';
+            ok.textContent = (result === '通過' ? '✓ ' : '') + '通過'; no.textContent = (result === '退回' ? '✓ ' : '') + '退回';
             why.classList.toggle('hidden', result !== '退回');
             updateBatchBar();
         }
