@@ -127,6 +127,28 @@
         .tp-actions button { padding: 14px; border: none; border-radius: 0; background: transparent; color: #333; font-size: 16px; font-weight: normal; box-shadow: none; }
         .tp-actions button:active { background: #f5f5f7; transform: none; box-shadow: none; }
         .tp-actions .tp-ok { color: #06C755; font-weight: 700; border-left: 1px solid #eee; }
+
+        /* --- 待審補卡一次審完（建全 TG1894）--- */
+        #batch-view { text-align: left; padding-bottom: 124px; }
+        .bt-total { font-size: 14px; color: #666; margin: 0 0 12px 0; }
+        .bt-count { max-width: 440px; margin: 0 auto 8px auto; font-size: 14px; color: #333; text-align: center; }
+        .bt-done { font-size: 16px; color: #000; line-height: 1.7; margin: 8px 0 16px 0; white-space: pre-line; }
+        .bt-person { border: 1px solid #e5e5ea; border-radius: 14px; padding: 12px; margin: 0 0 14px 0; }
+        .bt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+        .bt-name { font-size: 16px; font-weight: 700; color: #000; }
+        button.bt-all { flex: none; padding: 8px 12px; font-size: 14px; }
+        .bt-item { border-top: 1px solid #eee; padding: 10px 0; }
+        .bt-when { font-size: 15px; font-weight: 600; color: #000; }
+        .bt-why { font-size: 14px; color: #555; margin: 2px 0 8px 0; word-break: break-all; }
+        .bt-item .btn-row button { padding: 9px; font-size: 15px; background: #f2f2f7; color: #333; box-shadow: none; border: 1.5px solid #ddd; }
+        .bt-item .btn-row button.on-ok { background: #06C755; border-color: #06C755; color: #fff; }
+        .bt-item .btn-row button.on-no { background: #d62828; border-color: #d62828; color: #fff; }
+        .bt-item textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; font-family: inherit; }
+        .bt-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 12px 16px; }
+        .bt-bar button { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
+        button:disabled { opacity: .45; cursor: default; }
+        .bt-note { background: #fff4e5; color: #8a4b00; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+        .bt-sub { font-size: 14px; color: #666; margin: 18px 0 6px 0; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -253,6 +275,13 @@
             </div>
         </div>
         <div id="review-status" style="margin-top: 12px; font-size: 13px; color: #999; white-space: pre-wrap;"></div>
+    </div>
+
+    <!-- === 待審補卡一次審完：?batch=1；加 &view=1 只能看 === -->
+    <div id="batch-view" class="card hidden">
+        <div class="form-header"><div class="form-title">待審補卡</div></div>
+        <div id="batch-body"><div class="spinner"></div></div>
+        <div id="batch-bar" class="bt-bar hidden"><div id="batch-count" class="bt-count"></div><button type="button" id="batch-send" class="green-btn">送出</button></div>
     </div>
 
     <!-- 滑動式時間選擇（建全 msg38211，照業績回報 LIFF）-->
@@ -407,6 +436,8 @@
     document.addEventListener("DOMContentLoaded", function() {
         // 審核連結（建全 msg38211）：一開就是身份驗證＋轉圈，不先露出打卡畫面那幾行字
         var reviewEarly = readUrlParam('review');
+        var batchMode = readUrlParam('batch') === '1';
+        if (batchMode) { startBatch(); return; }
         if (reviewEarly) showReviewLoading();
         // 按鈕在身分確定前不顯示（防誤餐按鈕晚到擠版面）；init 卡死時 8 秒後照樣放出來，不能讓人永遠看不到按鈕
         var revealTimer = setTimeout(revealButtons, 8000);
@@ -913,7 +944,7 @@
                 actionDate: rocFromDate(dateObj).roc,  // 補卡的日期
                 actionTime: timeVal,
                 lat: 0, lng: 0,
-                makeup: true
+                makeup: true, reason: reasonVal
             });
             if (TEST_MODE) { showAlert('【測試版】沒有記錄\n' + altText); return true; }
             return liff.sendMessages([
@@ -1282,6 +1313,145 @@
         });
     }
 
+    // ===== 待審補卡一次審完（建全 TG1878／1884／1894）=====
+    // 能看哪些、能不能審都由後端用 LINE access token 判斷；這裡只負責顯示。
+    var BATCH = { view: false, pending: [], picks: {} };
+
+    function batchEl(tag, cls, text) {
+        var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e;
+    }
+    function batchMessage(text) {
+        var b = document.getElementById('batch-body'); b.innerHTML = '';
+        b.appendChild(batchEl('p', '', text));
+        document.getElementById('batch-bar').classList.add('hidden');
+    }
+    // 送出後的結果畫面：留在頁面上，按「回到清單」才重讀未審清單
+    function batchDone(msg) {
+        var body = document.getElementById('batch-body'); body.innerHTML = '';
+        body.appendChild(batchEl('div', 'bt-sub', '送出完成'));
+        body.appendChild(batchEl('div', 'bt-done', msg));
+        var back = batchEl('button', 'green-btn', '回到清單'); back.type = 'button'; back.id = 'batch-back';
+        back.addEventListener('click', function() { body.innerHTML = '<div class="spinner"></div>'; loadBatch(''); });
+        body.appendChild(back);
+        document.getElementById('batch-bar').classList.add('hidden');
+        window.scrollTo(0, 0);
+    }
+    function batchPost(payload) {
+        payload.accessToken = liff.getAccessToken();
+        return fetch(PUNCH_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload) })
+            .then(function(r) { return r.json(); });
+    }
+    function startBatch() {
+        document.title = '待審補卡';
+        BATCH.view = TEST_MODE || readUrlParam('view') === '1';
+        showView('batch-view');
+        document.getElementById('batch-send').addEventListener('click', confirmBatch);
+        if (typeof liff === 'undefined') { batchMessage('LINE 元件沒有載入，請關掉後重新打開。'); return; }
+        liff.init({ liffId: '2010233112-czPa88PE' }).then(function() {
+            if (!liff.isLoggedIn() || !liff.getAccessToken()) { batchMessage('沒有權限（請從 LINE 打開）'); return; }
+            return loadBatch('');
+        }).catch(function() { batchMessage('無法確認您的身分，請關掉後重新打開。'); });
+    }
+    function loadBatch(note) {
+        return batchPost({ action: 'pending' }).then(function(j) {
+            if (j && j.ok) { BATCH.pending = j.pending; BATCH.picks = {}; renderBatch(j, note); return; }
+            batchMessage(j && j.error === 'denied' ? '沒有權限' : '讀取失敗，請稍後再打開一次。');
+        }).catch(function() { batchMessage((note ? note + '\n' : '') + '網路異常，請稍後再打開一次。'); });
+    }
+    function batchWhen(it) {            // '115.12.10 (四)' → '12/10（四）下班 20:30'
+        var m = String(it.day).match(/^\d+\.(\d+)\.(\d+) \((.)\)/);
+        return (m ? Number(m[1]) + '/' + Number(m[2]) + '（' + m[3] + '）' : it.day + ' ') + it.kind + ' ' + it.time;
+    }
+    function batchKey(it) { return it.ym + '/' + it.id; }
+    function renderBatch(j, note) {
+        var body = document.getElementById('batch-body'); body.innerHTML = '';
+        if (note) body.appendChild(batchEl('div', 'bt-note', note));
+        if (BATCH.view) body.appendChild(batchEl('div', 'bt-note', '試看模式：只能看，不能送出。'));
+        if (!j.pending.length) {
+            body.appendChild(batchEl('p', '', '目前沒有待審補卡'));
+            document.getElementById('batch-bar').classList.add('hidden');
+            return;
+        }
+        var groups = [], byUid = {};
+        j.pending.forEach(function(it) {
+            if (!byUid[it.uid]) { byUid[it.uid] = { name: it.name, items: [] }; groups.push(byUid[it.uid]); }
+            byUid[it.uid].items.push(it);
+        });
+        body.appendChild(batchEl('div', 'bt-total', groups.length + ' 位同仁，共 ' + j.pending.length + ' 筆'));
+        groups.forEach(function(g) {
+            var card = batchEl('div', 'bt-person'), head = batchEl('div', 'bt-head'), all = batchEl('button', 'green-btn bt-all', '全部通過');
+            all.type = 'button'; all.disabled = BATCH.view;
+            head.appendChild(batchEl('div', 'bt-name', g.name + '（' + g.items.length + ' 筆）')); head.appendChild(all); card.appendChild(head);
+            var setters = g.items.map(function(it) { return renderBatchItem(card, it); });
+            all.addEventListener('click', function() { setters.forEach(function(f) { f('通過'); }); });
+            body.appendChild(card);
+        });
+        document.getElementById('batch-bar').classList.remove('hidden');
+        updateBatchBar();
+    }
+    function renderBatchItem(card, it) {
+        var row = batchEl('div', 'bt-item'), btns = batchEl('div', 'btn-row');
+        var ok = batchEl('button', '', '通過'), no = batchEl('button', '', '退回'), why = batchEl('textarea', 'hidden');
+        row.appendChild(batchEl('div', 'bt-when', batchWhen(it)));
+        row.appendChild(batchEl('div', 'bt-why', (it.reason ? '原因：' + it.reason : '原因見群組卡片')));
+        ok.type = no.type = 'button'; ok.disabled = no.disabled = BATCH.view; why.placeholder = '退回原因（必填）';
+        btns.appendChild(ok); btns.appendChild(no); row.appendChild(btns); row.appendChild(why); card.appendChild(row);
+        function set(result) {
+            if (result) BATCH.picks[batchKey(it)] = { ym: it.ym, id: it.id, result: result, reason: result === '退回' ? why.value.trim() : '', box: why };
+            else delete BATCH.picks[batchKey(it)];
+            ok.className = result === '通過' ? 'on-ok' : ''; no.className = result === '退回' ? 'on-no' : '';
+            why.classList.toggle('hidden', result !== '退回');
+            updateBatchBar();
+        }
+        function toggle(result) { var p = BATCH.picks[batchKey(it)]; set(p && p.result === result ? '' : result); }
+        ok.addEventListener('click', function() { toggle('通過'); });
+        no.addEventListener('click', function() { toggle('退回'); });
+        why.addEventListener('input', function() { var p = BATCH.picks[batchKey(it)]; if (p) p.reason = why.value.trim(); why.classList.remove('field-err'); });
+        return set;
+    }
+    function batchPicks() { return Object.keys(BATCH.picks).map(function(k) { return BATCH.picks[k]; }); }
+    function batchCount(list, result) { return list.filter(function(p) { return p.result === result; }).length; }
+    function updateBatchBar() {
+        var p = batchPicks(), b = document.getElementById('batch-send');
+        b.disabled = BATCH.view || !p.length;
+        b.textContent = BATCH.view ? '試看模式，不能送出' : '送出';
+        document.getElementById('batch-count').textContent = '通過 ' + batchCount(p, '通過') + '，退回 ' + batchCount(p, '退回') + '，還沒選 ' + (BATCH.pending.length - p.length);
+    }
+    function confirmBatch() {
+        var p = batchPicks(), left = BATCH.pending.length - p.length;
+        if (BATCH.view || !p.length) return;
+        var empty = p.filter(function(x) { return x.result === '退回' && !x.reason; });
+        if (empty.length) {
+            empty.forEach(function(x) { x.box.classList.add('field-err'); });
+            empty[0].box.scrollIntoView({ block: 'center' });
+            showAlert('請填寫退回原因'); return;
+        }
+        showConfirm({ title: '確認送出審核？', okText: '確認送出', okClass: 'green-btn',
+            lines: [['通過', batchCount(p, '通過') + ' 筆'], ['退回', batchCount(p, '退回') + ' 筆'], ['留著下次審', left + ' 筆']],
+            onOk: function() { afterLayers(function() { sendBatch(p); }); } });
+    }
+    // 確認視窗是用 history.back 關的（非同步）；沒等它關完就開結果視窗，關掉的會是結果視窗
+    function afterLayers(fn) { if (navStack.length) setTimeout(function() { afterLayers(fn); }, 30); else fn(); }
+    function sendBatch(p) {
+        if (BATCH.view) return;
+        var b = document.getElementById('batch-send'); b.disabled = true; b.textContent = '送出中…';
+        var names = {}; BATCH.pending.forEach(function(it) { names[batchKey(it)] = it.name + ' ' + batchWhen(it); });
+        batchPost({ action: 'reviewBatch', decisions: p.map(function(x) { return { ym: x.ym, id: x.id, result: x.result, reason: x.reason }; }) }).then(function(j) {
+            if (!j || !j.ok) {
+                showAlert(j && j.error === 'denied' ? '沒有權限' : '沒有送出，請再試一次。'); updateBatchBar(); return;
+            }
+            var done = j.results.filter(function(r) { return r.status === 'done'; });
+            var settled = j.results.filter(function(r) { return r.status === 'done' || r.status === 'already'; }).length;
+            var left = BATCH.pending.length - settled;
+            var msg = '通過 ' + batchCount(done, '通過') + ' 筆，退回 ' + batchCount(done, '退回') + ' 筆' + (left ? '，還有 ' + left + ' 筆留著下次審' : '') + '。';
+            j.results.forEach(function(r) {
+                if (r.status === 'already') msg += '\n' + names[batchKey(r)] + '：已經審過（' + r.result + '），這次沒有再寫';
+                else if (r.status !== 'done') msg += '\n' + names[batchKey(r)] + '：沒有寫入，請再審一次';
+            });
+            batchDone(msg);
+        }).catch(function() { return loadBatch('連線中斷，不確定有沒有送出。下面是最新的未審清單。'); });
+    }
+
     function wheelVal(prefix) { return document.getElementById(prefix + '-tbtn').dataset.val || ''; }
     function resetWheel(prefix) {
         var b = document.getElementById(prefix + '-tbtn');
@@ -1356,7 +1526,7 @@
         popLayer();
     }
     function showView(id) {
-        ['main-view', 'checkin-form-view', 'ot-form-view', 'meal-form-view', 'review-view'].forEach(function(v){
+        ['main-view', 'checkin-form-view', 'ot-form-view', 'meal-form-view', 'review-view', 'batch-view'].forEach(function(v){
             document.getElementById(v).classList.toggle('hidden', v !== id);
         });
     }
