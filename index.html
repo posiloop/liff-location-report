@@ -1341,16 +1341,37 @@
         return fetch(PUNCH_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload) })
             .then(function(r) { return r.json(); });
     }
+    // 審核頁另開滿版 LIFF（建全 TG1939／1950）；舊網址（打卡那支 LIFF 加 ?batch=1）照舊能開。
+    // LIFF 要用「打開它的那一支」的 ID 初始化，否則 SDK 會拒絕。舊網址第一次進來時 batch 包在 liff.state 裡，
+    // SDK 接著會跳到跟新網址一樣的 ?batch=1，所以認出來後要記在 sessionStorage。
+    var BATCH_LIFF = '2010233112-G6Eg3TEN', BATCH_LIFF_OLD = '2010233112-czPa88PE';
+    function batchLiffId() {
+        var id = '';
+        try { id = JSON.parse(atob(new URLSearchParams(location.hash.slice(1)).get('context_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).liffId; } catch (e) {}
+        if (id !== BATCH_LIFF && id !== BATCH_LIFF_OLD) id = new URLSearchParams(location.search).get('batch') === '1' ? '' : BATCH_LIFF_OLD;
+        try {
+            if (id) sessionStorage.setItem('batchLiffId', id); else id = sessionStorage.getItem('batchLiffId');
+        } catch (e) {}
+        return id || BATCH_LIFF;
+    }
+    function batchMoved() {
+        try { sessionStorage.removeItem('batchLiffId'); } catch (e) {}
+        batchMessage('網址已更新，請按下面的按鈕打開新的審核頁。');
+        var go = batchEl('button', 'green-btn', '打開新的審核頁'); go.type = 'button'; go.id = 'batch-moved';
+        go.addEventListener('click', function() { location.href = 'https://liff.line.me/' + BATCH_LIFF; });
+        document.getElementById('batch-body').appendChild(go);
+    }
     function startBatch() {
         document.title = '待審補卡';
         BATCH.view = TEST_MODE || readUrlParam('view') === '1';
         showView('batch-view');
         document.getElementById('batch-send').addEventListener('click', confirmBatch);
         if (typeof liff === 'undefined') { batchMessage('LINE 元件沒有載入，請關掉後重新打開。'); return; }
-        liff.init({ liffId: '2010233112-czPa88PE' }).then(function() {
+        var liffId = batchLiffId();
+        liff.init({ liffId: liffId }).then(function() {
             if (!liff.isLoggedIn() || !liff.getAccessToken()) { batchMessage('沒有權限（請從 LINE 打開）'); return; }
             return loadBatch('');
-        }).catch(function() { batchMessage('無法確認您的身分，請關掉後重新打開。'); });
+        }).catch(function() { if (liffId === BATCH_LIFF_OLD) batchMoved(); else batchMessage('無法確認您的身分，請關掉後重新打開。'); });
     }
     function loadBatch(note) {
         return batchPost({ action: 'pending' }).then(function(j) {
