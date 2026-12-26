@@ -49,7 +49,8 @@
         .field-label { display: block; font-size: 13px; color: #666; margin: 0 0 6px 2px; font-weight: 500; }
         .field input, .field textarea { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; background: white; font-family: inherit; }
         .field input:focus, .field textarea:focus { outline: none; border-color: #06C755; }
-        .field textarea { resize: vertical; min-height: 64px; }
+        .field textarea { height: 64px; }
+        textarea { resize: none; max-width: 100%; }   /* 原因框固定大小，字多在框內捲（建全 TG2022）*/
         .status-toggle { display: flex; gap: 10px; }
         .status-toggle button { background-color: #f0f0f0; color: #333; border: 1.5px solid #ddd; --sh: #bbbbbb; }
         .status-toggle button.selected { background-color: #06C755; color: white; border-color: #06C755; --sh: #037a34; }
@@ -71,7 +72,7 @@
         .modal-val-red { color: #d62828; font-weight: 700; }
         .modal-warn { font-size: 14px; color: #d62828; font-weight: 700; margin: 4px 0 8px 0; line-height: 1.5; }
         .modal-input-label { font-size: 12px; color: #999; display: block; margin: 6px 0 6px 0; }
-        .modal-box textarea { width: 100%; box-sizing: border-box; min-height: 80px; padding: 10px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; font-family: inherit; }
+        .modal-box textarea { width: 100%; box-sizing: border-box; height: 80px; padding: 10px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; font-family: inherit; }
         .modal-input-err { color: #d62828; font-size: 13px; margin-top: 6px; }
         /* 錯誤／提示框（建全 msg38214/38216）：取代 window.alert —— 原生框上面會印「posiloop.github.io 顯示」，字也小 */
         .alert-mask { z-index: 2100; }
@@ -136,7 +137,7 @@
         .bt-person { background: #FFF5E6; border: 1px solid #efcf9f; border-radius: 14px; padding: 12px; margin: 0 0 14px 0; }
         .bt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .bt-name { font-size: 16px; font-weight: 700; color: #000; }
-        button.bt-all { flex: none; padding: 8px 12px; font-size: 14px; }
+        button.bt-all { flex: none; padding: 10px 17px; font-size: 16px; }
         .bt-item { border-top: 1px solid #f3dcb8; padding: 10px 0; }
         /* 日期到原因那一塊可以點，跳出補卡卡片（建全 TG1953）*/
         .bt-open { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 8px; }
@@ -146,9 +147,11 @@
         .bt-when { font-size: 15px; font-weight: 600; color: #000; }
         .bt-why { font-size: 14px; color: #b91c1c; margin: 2px 0 0 0; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
         /* 左退回紅、右通過綠，顏色和陰影同單一審核頁（建全 TG1983／TG1990）；選中＝深色外框＋✓，另一顆變淡 */
+        .bt-item .btn-row { justify-content: flex-end; }
+        .bt-item .btn-row button { flex: 0 0 88px; padding: 8px; font-size: 15px; border-radius: 10px; }
         .bt-item .btn-row .bt-on { box-shadow: 0 0 0 3px #111827, 5px 5px 0 1px var(--sh); }
         .bt-item .btn-row .bt-dim { opacity: .35; }
-        .bt-item textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; font-family: inherit; }
+        .bt-item textarea { width: 100%; box-sizing: border-box; height: 68px; margin-top: 8px; padding: 10px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; font-family: inherit; }
         .bt-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 12px 16px; }
         .bt-bar button { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
         button:disabled { opacity: .45; cursor: default; }
