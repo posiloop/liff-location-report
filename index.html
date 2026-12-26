@@ -145,7 +145,7 @@
         .bt-open:active { opacity: .6; }
         .bt-when { font-size: 15px; font-weight: 600; color: #000; }
         .bt-why { font-size: 14px; color: #b91c1c; margin: 2px 0 0 0; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-        /* 左退回藍、右通過綠，形狀和陰影同單一審核頁（建全 TG1983）；選中＝深色外框＋✓，另一顆變淡 */
+        /* 左退回紅、右通過綠，顏色和陰影同單一審核頁（建全 TG1983／TG1990）；選中＝深色外框＋✓，另一顆變淡 */
         .bt-item .btn-row .bt-on { box-shadow: 0 0 0 3px #111827, 5px 5px 0 1px var(--sh); }
         .bt-item .btn-row .bt-dim { opacity: .35; }
         .bt-item textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px; font-family: inherit; }
@@ -437,6 +437,8 @@
         } catch(e){ console.warn('sheet write threw:', e); }
     }
 
+    limitReason(document.getElementById('makeup-reason')); limitReason(document.getElementById('ot-reason'));
+
     window.addEventListener('error', function(e) {
         var s = document.getElementById('status');
         if (s) s.innerText = "[JS error] " + e.message + " @ " + (e.filename||'') + ":" + (e.lineno||'');
@@ -530,6 +532,24 @@
         try { if (typeof liff.requestDevicePermission === 'function') liff.requestDevicePermission('chat_message.write'); } catch (e) {}
     }
 
+    // 原因欄上限 50 字（建全 TG1990：不顯示剩幾字、不跳提醒）。不用 maxlength：組字中的行為各瀏覽器不同。
+    // 組字中不動內容，選完字才收；超過時刪游標前剛輸入的字，原本的字不會被擠掉。後端 REASON_MAX 要一起改。
+    var REASON_MAX = 50;
+    function clipReason(s) { return Array.from(String(s || '').trim()).slice(0, REASON_MAX).join(''); }
+    function limitReason(el) {
+        function clip() {
+            var all = Array.from(el.value), over = all.length - REASON_MAX;
+            if (over <= 0) return;
+            var caret = Array.from(el.value.slice(0, el.selectionStart)).length;
+            if (caret < over) caret = all.length;
+            var head = all.slice(0, caret - over).join('');
+            el.value = head + all.slice(caret).join('');
+            el.setSelectionRange(head.length, head.length);
+        }
+        el.addEventListener('input', function(e) { if (!e.isComposing) clip(); });
+        el.addEventListener('compositionend', clip);
+    }
+
     // 送出前確認視窗（不用 window.confirm：LINE 內建瀏覽器的原生對話框會卡住畫面）
     // lines: [[標籤, 值], ...]
     function showConfirm(opts) {
@@ -558,7 +578,7 @@
         var inp = null, inpErr = null;
         if (opts.input) {
             var il = document.createElement('label'); il.className = 'modal-input-label'; il.textContent = opts.input.label;
-            inp = document.createElement('textarea'); inp.placeholder = opts.input.placeholder || '';
+            inp = document.createElement('textarea'); inp.placeholder = opts.input.placeholder || ''; limitReason(inp);
             inpErr = document.createElement('div'); inpErr.className = 'modal-input-err';
             inp.addEventListener('input', function() {
                 if (inp.value.trim()) { inp.classList.remove('field-err'); inpErr.textContent = ''; }
@@ -573,7 +593,7 @@
         pushLayer(function() { if (mask.parentNode) mask.parentNode.removeChild(mask); });
         no.addEventListener('click', popLayer);
         ok.addEventListener('click', function() {
-            var val = inp ? inp.value.trim() : undefined;
+            var val = inp ? clipReason(inp.value) : undefined;
             if (inp && !val) {            // 沒填：紅框＋紅字，視窗不關
                 inp.classList.add('field-err');
                 inpErr.textContent = opts.input.emptyMsg || '請填寫';
@@ -890,7 +910,7 @@
     function submitMakeupCheckin() {
         var dateVal = document.getElementById('makeup-date').value;
         var timeVal = document.getElementById('makeup-time').value;
-        var reasonVal = document.getElementById('makeup-reason').value.trim();
+        var reasonVal = clipReason(document.getElementById('makeup-reason').value);
         var statusDiv = document.getElementById('makeup-status');
 
         // 驗證 4 個欄位
@@ -1460,18 +1480,18 @@
     }
     function renderBatchItem(card, it) {
         var row = batchEl('div', 'bt-item'), btns = batchEl('div', 'btn-row');
-        var ok = batchEl('button', 'green-btn', '通過'), no = batchEl('button', 'makeup-btn', '退回'), why = batchEl('textarea', 'hidden');
+        var ok = batchEl('button', 'green-btn', '通過'), no = batchEl('button', 'red-btn', '退回'), why = batchEl('textarea', 'hidden');
         var open = batchEl('div', 'bt-open'), text = batchEl('div');
         text.appendChild(batchEl('div', 'bt-when', batchWhen(it)));
         text.appendChild(batchEl('div', 'bt-why', (it.reason ? '原因：' : '') + batchReason(it)));
         open.setAttribute('role', 'button'); open.appendChild(text); row.appendChild(open);
         open.addEventListener('click', function() { showBatchCard(it); });
-        ok.type = no.type = 'button'; ok.disabled = no.disabled = BATCH.view; why.placeholder = '退回原因（必填）';
+        ok.type = no.type = 'button'; ok.disabled = no.disabled = BATCH.view; why.placeholder = '退回原因（必填）'; limitReason(why);
         btns.appendChild(no); btns.appendChild(ok); row.appendChild(btns); row.appendChild(why); card.appendChild(row);
         function set(result) {
-            if (result) BATCH.picks[batchKey(it)] = { ym: it.ym, id: it.id, result: result, reason: result === '退回' ? why.value.trim() : '', box: why };
+            if (result) BATCH.picks[batchKey(it)] = { ym: it.ym, id: it.id, result: result, reason: result === '退回' ? clipReason(why.value) : '', box: why };
             else delete BATCH.picks[batchKey(it)];
-            ok.className = 'green-btn' + (result === '通過' ? ' bt-on' : result ? ' bt-dim' : ''); no.className = 'makeup-btn' + (result === '退回' ? ' bt-on' : result ? ' bt-dim' : '');
+            ok.className = 'green-btn' + (result === '通過' ? ' bt-on' : result ? ' bt-dim' : ''); no.className = 'red-btn' + (result === '退回' ? ' bt-on' : result ? ' bt-dim' : '');
             ok.textContent = (result === '通過' ? '✓ ' : '') + '通過'; no.textContent = (result === '退回' ? '✓ ' : '') + '退回';
             why.classList.toggle('hidden', result !== '退回');
             updateBatchBar();
@@ -1479,7 +1499,8 @@
         function toggle(result) { var p = BATCH.picks[batchKey(it)]; set(p && p.result === result ? '' : result); }
         ok.addEventListener('click', function() { toggle('通過'); });
         no.addEventListener('click', function() { toggle('退回'); });
-        why.addEventListener('input', function() { var p = BATCH.picks[batchKey(it)]; if (p) p.reason = why.value.trim(); why.classList.remove('field-err'); });
+        function keep() { var p = BATCH.picks[batchKey(it)]; if (p) p.reason = clipReason(why.value); why.classList.remove('field-err'); }
+        why.addEventListener('input', keep); why.addEventListener('compositionend', keep);
         return set;
     }
     function batchPicks() { return Object.keys(BATCH.picks).map(function(k) { return BATCH.picks[k]; }); }
@@ -1712,7 +1733,7 @@
         var dateVal = document.getElementById('ot-date').value;
         var overnight = document.getElementById('ot-overnight').checked;
         var startVal = wheelVal('ot-start'), endVal = wheelVal('ot-end');
-        var reasonVal = document.getElementById('ot-reason').value.trim();
+        var reasonVal = clipReason(document.getElementById('ot-reason').value);
         var statusDiv = document.getElementById('ot-status');
 
         var missing = [];
