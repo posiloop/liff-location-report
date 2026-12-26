@@ -133,18 +133,18 @@
         .bt-total { font-size: 14px; color: #666; margin: 0 0 12px 0; }
         .bt-count { max-width: 440px; margin: 0 auto 8px auto; font-size: 14px; color: #333; text-align: center; }
         .bt-done { font-size: 16px; color: #000; line-height: 1.7; margin: 8px 0 16px 0; white-space: pre-line; }
-        .bt-person { background: #ffecd9; border: 1px solid #f3c594; border-radius: 14px; padding: 12px; margin: 0 0 14px 0; }
+        .bt-person { background: #fff8cc; border: 1px solid #e8d57a; border-radius: 14px; padding: 12px; margin: 0 0 14px 0; }
         .bt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .bt-name { font-size: 16px; font-weight: 700; color: #000; }
-        button.bt-all { flex: none; padding: 8px 12px; font-size: 14px; background: #dbeafe; color: #1e40af; border: 1.5px solid #93c5fd; box-shadow: none; }
-        .bt-item { border-top: 1px solid #f3cfa6; padding: 10px 0; }
+        button.bt-all { flex: none; padding: 8px 12px; font-size: 14px; }
+        .bt-item { border-top: 1px solid #ecdf9a; padding: 10px 0; }
         /* 日期到原因那一塊可以點，跳出補卡卡片（建全 TG1953）*/
         .bt-open { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 8px; }
         .bt-open > div { flex: 1; min-width: 0; }
         .bt-open::after { content: '›'; flex: none; font-size: 26px; line-height: 1; color: #8a4b00; }
         .bt-open:active { opacity: .6; }
         .bt-when { font-size: 15px; font-weight: 600; color: #000; }
-        .bt-why { font-size: 14px; color: #555; margin: 2px 0 0 0; word-break: break-all; }
+        .bt-why { font-size: 14px; color: #b91c1c; margin: 2px 0 0 0; word-break: break-all; }
         .bt-item .btn-row button { padding: 9px; font-size: 15px; box-shadow: none; border: 1.5px solid; }
         .bt-item .btn-row .bt-ok { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
         .bt-item .btn-row .bt-no { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
@@ -1415,7 +1415,7 @@
         });
         body.appendChild(batchEl('div', 'bt-total', groups.length + ' 位同仁，共 ' + j.pending.length + ' 筆'));
         groups.forEach(function(g) {
-            var card = batchEl('div', 'bt-person'), head = batchEl('div', 'bt-head'), all = batchEl('button', 'bt-all', '全部通過');
+            var card = batchEl('div', 'bt-person'), head = batchEl('div', 'bt-head'), all = batchEl('button', 'green-btn bt-all', '全部通過');
             all.type = 'button'; all.disabled = BATCH.view;
             head.appendChild(batchEl('div', 'bt-name', g.name + '（' + g.items.length + ' 筆）')); head.appendChild(all); card.appendChild(head);
             var setters = g.items.map(function(it) { return renderBatchItem(card, it); });
